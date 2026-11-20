@@ -1,0 +1,90 @@
+import { format, isSameDay } from 'date-fns'
+import type { VehicleType } from '../data/types'
+import { VEHICLES } from '../config/vehicles'
+import type { Direction, TimeFields } from './time'
+import { widenedSpan } from './time'
+
+/**
+ * Human-readable copy (CLAUDE.md §6). Times are shown in the device's local time zone;
+ * the prototype assumes users are in IST.
+ */
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** "40 min", "1 h 20 min", "3 h", "1 day", "1 day 2 h". Days drop the minutes. */
+export function formatDuration(totalMin: number): string {
+  const min = Math.round(Math.abs(totalMin))
+  if (min < 60) return `${min} min`
+  if (min < 1440) {
+    const h = Math.floor(min / 60)
+    const m = min % 60
+    return m === 0 ? `${h} h` : `${h} h ${m} min`
+  }
+  const d = Math.floor(min / 1440)
+  const h = Math.floor((min % 1440) / 60)
+  return h === 0 ? plural(d, 'day') : `${plural(d, 'day')} ${h} h`
+}
+
+interface Compromise {
+  myAdjustmentMin: number
+  theirAdjustmentMin: number
+  adjustmentDirection: { me: Direction; them: Direction }
+}
+
+function side(who: 'You' | 'They', min: number, dir: Direction): string | null {
+  if (min === 0 || dir === 'none') return null
+  return `${who}'d leave ${formatDuration(min)} ${dir}`
+}
+
+/** "You'd leave 40 min earlier", "They'd leave 1 day earlier", both joined with " · ", or no change. */
+export function compromiseText(m: Compromise): string {
+  const parts = [
+    side('You', m.myAdjustmentMin, m.adjustmentDirection.me),
+    side('They', m.theirAdjustmentMin, m.adjustmentDirection.them),
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : 'No change for either of you'
+}
+
+export function vehicleName(v: VehicleType): string {
+  return VEHICLES[v].label
+}
+
+/** "Fits in a cab" for regular vehicles, "Needs a big auto" for the bigger ones. */
+export function vehicleText(v: VehicleType, changed = false): string {
+  const { article, label } = VEHICLES[v]
+  if (changed) return `Ride would switch to ${article} ${label}`
+  return v === 'auto' || v === 'cab' ? `Fits in ${article} ${label}` : `Needs ${article} ${label}`
+}
+
+export function seatsText(seatsLeft: number): string {
+  return seatsLeft <= 0 ? 'Full' : `${plural(seatsLeft, 'seat')} left`
+}
+
+export function peopleText(n: number): string {
+  return n === 1 ? '1 person' : `${n} people`
+}
+
+export function detourText(km: number, sameDestination: boolean): string {
+  if (sameDestination) return 'Same destination'
+  return `On the way, +${km.toFixed(1)} km`
+}
+
+export const formatTime = (iso: string) => format(new Date(iso), 'h:mm a')
+export const formatDate = (iso: string) => format(new Date(iso), 'd MMM')
+
+/** "4:30 PM – 6:00 PM, 12 Dec" or "11:00 PM, 12 Dec – 1:00 AM, 13 Dec". */
+export function formatSpan(startIso: string, endIso: string): string {
+  const s = new Date(startIso)
+  const e = new Date(endIso)
+  if (isSameDay(s, e)) return `${formatTime(startIso)} – ${formatTime(endIso)}, ${formatDate(startIso)}`
+  return `${formatTime(startIso)}, ${formatDate(startIso)} – ${formatTime(endIso)}, ${formatDate(endIso)}`
+}
+
+/** Live summary on the Post form: "You'll see people leaving between 4:30 PM and 6:00 PM, 12 Dec". */
+export function reachSummary(t: TimeFields): string {
+  const w = widenedSpan(t)
+  const s = new Date(w.start * 60_000).toISOString()
+  const e = new Date(w.end * 60_000).toISOString()
+  const between = formatSpan(s, e).replace(' – ', ' and ')
+  return `You'll see people leaving between ${between}`
+}

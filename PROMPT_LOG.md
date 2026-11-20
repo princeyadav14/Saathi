@@ -35,3 +35,25 @@ Every prompt given to Claude Code while building Saathi, with a one-line outcome
 > First add my previous prompt and this one to PROMPT_LOG.md. Then start Phase 0 (scaffold + design tokens + empty shell). Don't deploy to Vercel yet.
 
 **Outcome:** Phase 0 done: Vite + React + TS + Tailwind + Vitest scaffold, design tokens, Inter, mobile frame, router shell with placeholder screens. Build and tests pass. Committed.
+
+---
+
+## 3. Phase 1: matching engine
+
+> Phase 0 looks good, and I agree with all your decisions, including the darker green for text and "Find" as the tab name.
+>
+> Go ahead with Phase 1: the matching engine with no UI (types, config, geo, time, capacity, matching, format), following CLAUDE.md §6 and the defaults we agreed.
+>
+> A few things that matter to me for this phase:
+> - Write test names in plain English that a non-engineer can read, e.g. "Aman (5–6 PM, can leave 30 min early) matches Rohan leaving at 5:30 as Flexible". These tests become my evals deliverable.
+> - Use a few named personas in the tests so the scenarios feel real, not just trip A and trip B.
+> - Cover the edge cases from your plan: midnight crossing, 1-day flex, the exact 2 km / 25% / 8 km boundaries, off-by-one-minute flexibility, capacity exactly full, self-match, same-gender, and a group too big for any allowed vehicle.
+>
+> When you're done, stop and give me:
+> 1. A table of every rule with the tests that cover it
+> 2. Any rule where you weren't sure what the right behaviour was, and what you chose
+> 3. Test count and pass/fail
+>
+> Then commit and log this prompt in PROMPT_LOG.md.
+
+**Outcome:** Built the matching engine as pure functions (types, places/vehicles/rules config, time, geo, capacity, matching, validation, format), with 117 plain-English persona tests (128 in total with the token tests), all passing. Mutation-checked: breaking the thresholds or the touching-spans rule makes tests fail. Committed.
