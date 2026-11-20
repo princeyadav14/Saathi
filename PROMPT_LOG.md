@@ -116,3 +116,11 @@ Every prompt given to Claude Code while building Saathi, with a one-line outcome
 > Short summary, commit, log this prompt.
 
 **Outcome:** Meeting times are now 15+ minutes ahead and on 5-minute marks (matching, requests and the request sheet); match cards lead with a bold meeting time and compromise, with the leave window in small grey text and a "Leaving soon" label; incoming requests show the compromise plus people, vehicle and seats; flexibility chips are compact in a single scrollable row. EVALS.md written (rules to tests table, 12/12 deliberate mistakes caught, 6/6 scripted scenarios pass, limitations). Vercel prep done (vercel.json, .vercelignore, Node 22, deep links verified on the built site). 202 tests pass; build passes. Committed, not deployed.
+
+---
+
+## 7. Add the live link
+
+> The app is live at https://saathi-one-silk.vercel.app. Add the link to README.md and EVALS.md, add a line for reviewers ("Use 'Try demo as…' to switch between students and see both sides of a request"), commit, and log this prompt.
+
+**Outcome:** Live link and the reviewer line added to the top of README.md and EVALS.md. Checked that the live site and a deep link (/trips) both return 200. Committed.

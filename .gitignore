@@ -12,3 +12,5 @@ coverage/
 Thumbs.db
 *.log
 evals/.run.log
+
+.vercel

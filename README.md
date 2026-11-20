@@ -2,6 +2,10 @@
 
 Campus ride-sharing prototype for IIT Kanpur. Find students going your way and share the cab.
 
+**Live app: https://saathi-one-silk.vercel.app** (no login needed)
+
+**For reviewers:** Use "Try demo as…" to switch between students and see both sides of a request.
+
 - Product brief: [CLAUDE.md](CLAUDE.md)
 - Every prompt used to build it: [PROMPT_LOG.md](PROMPT_LOG.md)
 - Evals (rules → tests, scripted scenarios, known limitations): [EVALS.md](EVALS.md)

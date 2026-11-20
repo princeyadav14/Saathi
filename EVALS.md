@@ -1,5 +1,9 @@
 # Saathi: evals
 
+**Live app: https://saathi-one-silk.vercel.app** (no login needed)
+
+**For reviewers:** Use "Try demo as…" to switch between students and see both sides of a request.
+
 How I checked that the matching rules and the screens do what the brief ([CLAUDE.md](CLAUDE.md) §6 and §7) says.
 
 - **Run everything:** `npm test` (202 tests, about 10 seconds).
