@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+/*
+ * Saathi design tokens (CLAUDE.md §8). Single source of truth:
+ * tokens.test.ts reads this file and checks WCAG AA contrast for text pairs.
+ *
+ * Monochrome base, one green accent for match/success only, amber for "flexible".
+ * Plain #16A34A is only 3.3:1 on white, so it is used for fills/icons/dots only.
+ * Text and white-on-green buttons use match-strong (#15803D) instead.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-ink: #0a0a0a;
+  --color-surface: #ffffff;
+  --color-subtle: #f3f3f3;
+  --color-line: #e2e2e2;
+  --color-muted: #6b6b6b;
+  --color-backdrop: #e8e8e4;
+
+  --color-match: #16a34a;
+  --color-match-strong: #15803d;
+  --color-match-soft: #dcfce7;
+  --color-match-ink: #166534;
+
+  --color-flex: #d97706;
+  --color-flex-soft: #fef3c7;
+  --color-flex-ink: #92400e;
+
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+
+  --text-body: 15px;
+  --text-small: 13px;
+
+  --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 180ms ease-out;
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-backdrop font-sans text-ink antialiased;
+    font-size: var(--text-body);
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  /* Visible focus ring everywhere, keyboard only. */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

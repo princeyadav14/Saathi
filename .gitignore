@@ -1,0 +1,13 @@
+# Personal reference material, never commit
+reference/
+
+node_modules/
+dist/
+coverage/
+*.local
+.env
+.env.*
+.vercel
+.DS_Store
+Thumbs.db
+*.log
