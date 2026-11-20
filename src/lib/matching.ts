@@ -5,6 +5,7 @@ import {
   bestMeetingTime,
   buildWindow,
   contains,
+  earliestMeetingMin,
   directionAt,
   fromMin,
   isExpired,
@@ -81,8 +82,6 @@ export function rideOfTrip(tripId: string | undefined, rides: Ride[]): Ride | un
   return tripId === undefined ? undefined : rides.find((r) => r.tripIds.includes(tripId))
 }
 
-const nowMin = (ctx: MatchContext) => ctx.now.getTime() / 60_000
-
 /** Me (a posted trip or a search) against one open trip. */
 export function evaluateTrip(me: TripSpec, other: Trip, ctx: MatchContext): MatchOutcome {
   if (other.userId === me.userId || other.id === me.id) return reject('self')
@@ -93,7 +92,7 @@ export function evaluateTrip(me: TripSpec, other: Trip, ctx: MatchContext): Matc
   const parties = [me, other].map((t) => ({ user: ctx.users[t.userId], sameGenderOnly: t.sameGenderOnly }))
   if (!genderCompatible(parties)) return reject('gender')
 
-  const meeting = bestMeetingTime(me, other, nowMin(ctx))
+  const meeting = bestMeetingTime(me, other, earliestMeetingMin(ctx.now))
   if (!meeting) return reject('time')
 
   if (!knownPlaces([me, other], ctx)) return reject('unknownPlace')
@@ -135,7 +134,7 @@ export function evaluateRide(me: TripSpec, ride: Ride, ctx: MatchContext): Match
   if (members.some((t) => t.userId === me.userId || t.id === me.id)) return reject('self')
 
   const meeting = toMin(ride.meetingTime)
-  if (meeting < nowMin(ctx)) return reject('expired')
+  if (meeting < earliestMeetingMin(ctx.now)) return reject('expired')
 
   const parties = [me, ...members].map((t) => ({ user: ctx.users[t.userId], sameGenderOnly: t.sameGenderOnly }))
   if (!genderCompatible(parties)) return reject('gender')

@@ -8,7 +8,8 @@ import { useApp } from '../state/AppState'
 import { PLACES_BY_ID } from '../config/places'
 import type { Trip } from '../data/types'
 import type { Match } from '../lib/matching'
-import { adjustmentAt, directionAt, fromMin, intersect, widenedSpan } from '../lib/time'
+import { adjustmentAt, directionAt, earliestMeetingMin, fromMin, intersect, widenedSpan } from '../lib/time'
+import { TIME_STEP_MIN } from '../config/rules'
 import { compromiseText, formatDate, formatSpan, formatTime, peopleText, routeText } from '../lib/format'
 import { inputToMin, minToInput } from '../lib/dateInput'
 import { sendRequest } from '../lib/rides'
@@ -41,13 +42,14 @@ export default function RequestSheet({
   const owner = db.users.find((u) => u.id === lead.userId)
   const isRide = target.type === 'ride'
 
-  // Allowed range: inside both widened spans, and not in the past.
-  const nowMin = Math.ceil(now.getTime() / 60_000)
+  // Allowed range: inside both widened spans, at least 15 minutes from now, on a 5-minute mark.
+  const nowMin = earliestMeetingMin(now)
   const both = other ? intersect(widenedSpan(me), widenedSpan(other)) : null
   const lo = both ? Math.max(both.start, nowMin) : nowMin
   const hi = both ? both.end : nowMin
   const t = inputToMin(value)
-  const valid = isRide || (!Number.isNaN(t) && t >= lo && t <= hi)
+  const aligned = !Number.isNaN(t) && t % TIME_STEP_MIN === 0
+  const valid = isRide || (aligned && t >= lo && t <= hi)
 
   const preview = compromiseText({
     myAdjustmentMin: isRide ? match.myAdjustmentMin : adjustmentAt(me, t),
@@ -128,12 +130,19 @@ export default function RequestSheet({
           <Field
             label="Proposed time"
             htmlFor="proposed-time"
-            error={valid ? undefined : `Pick a time you can both do, between ${formatSpan(fromMin(lo), fromMin(hi))}`}
-            hint={`You can both do ${formatSpan(fromMin(lo), fromMin(hi))}`}
+            error={
+              valid
+                ? undefined
+                : aligned || Number.isNaN(t)
+                  ? `Pick a time you can both do, between ${formatSpan(fromMin(lo), fromMin(hi))}`
+                  : 'Meeting times use 5-minute steps'
+            }
+            hint={`You can both do ${formatSpan(fromMin(lo), fromMin(hi))} (at least 15 minutes from now)`}
           >
             <input
               id="proposed-time"
               type="datetime-local"
+              step={TIME_STEP_MIN * 60}
               className={`${inputClass} tabular`}
               value={value}
               min={minToInput(lo)}

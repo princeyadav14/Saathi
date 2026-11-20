@@ -83,6 +83,9 @@ Time:
 - Choose the meeting time t inside both widened spans that minimises max(adjA, adjB), then adjA + adjB.
 - If the preferred spans overlap → adjustments are 0 → **Perfect match**. Otherwise → **Flexible match**.
 - For joining an existing ride, the new trip must be compatible with the ride's meeting time.
+- Meeting times are at least 15 minutes from now and always on a 5-minute mark. A trip (or ride) that can't be
+  met 15+ minutes from now doesn't match. Requests enforce the same.
+- "Leaving soon": shown when a trip's leave window ends within the next hour (and it hasn't expired).
 
 Route (fixed routes in src/config/routes.ts, ordered place IDs; no distance maths):
 - city: iitk-gate → kalyanpur → rawatpur → swaroop-nagar → moti-jheel → z-square → kanpur-central → anwarganj.
@@ -118,9 +121,12 @@ Human-readable compromise copy (important): "You'd leave 40 min earlier", "They'
 4. Matches: "Perfect matches" then "Flexible matches". Card = initials avatar, name, hall, group size,
    from → to, their span, compromise badge, drop order, vehicle needed + seats left, "Request to share" button.
    Existing rides with free seats show as "Join ride (2 seats left)".
+   Card hierarchy: meeting time first and bold, compromise on the same line ("9:40 PM · No change for either of you");
+   their leave window in small grey text; a small "Leaving soon" label when it applies.
    Search-only users get a nudge: "Post your trip so people going your way can find you."
 5. Request sheet: proposed time pre-filled with the best meeting time; editable within both widened spans.
-6. My trips: posted trips, the ride and everyone in it, seats left, incoming/outgoing requests, accept/decline,
+6. My trips: posted trips, the ride and everyone in it, seats left, incoming/outgoing requests (incoming ones show what accepting means for me: the compromise copy plus
+   "3 people · Fits in a cab · 1 seat left"), accept/decline,
    contact revealed after accept.
 Empty states, loading states and error states are required on every screen.
 

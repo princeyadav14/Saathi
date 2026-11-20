@@ -1,59 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import App from '../App'
-import { AppProvider } from '../state/AppState'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { addDays, ymd } from '../lib/dateInput'
+import { openTrips, pickPlace, searchTo as searchOn, signInAs, start, switchTo } from './helpers'
 
 const DAY = ymd(addDays(new Date(), 5)) // a day with no seeded trips from the campus gate
+const searchTo = (user: Parameters<typeof signInAs>[0], place: string) => searchOn(user, place, DAY)
 
 beforeEach(() => window.localStorage.clear())
 afterEach(cleanup)
 
-function start(path = '/welcome') {
-  const user = userEvent.setup()
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <AppProvider>
-        <App />
-      </AppProvider>
-    </MemoryRouter>,
-  )
-  return user
-}
-
-type U = ReturnType<typeof userEvent.setup>
-
-async function signInAs(user: U, name: string) {
-  await user.click(await screen.findByRole('button', { name: `Try demo as ${name}` }))
-  await screen.findByRole('heading', { name: 'Where to?', level: 1 })
-}
-
-async function switchTo(user: U, name: string) {
-  await user.click(screen.getByRole('link', { name: /Settings/ }))
-  await user.click(await screen.findByRole('button', { name: `Switch to ${name}` }))
-  await screen.findByRole('heading', { name: 'Where to?', level: 1 })
-}
-
-async function pickPlace(user: U, buttonName: RegExp, place: string) {
-  await user.click(screen.getByRole('button', { name: buttonName }))
-  const dialog = await screen.findByRole('dialog')
-  await user.click(within(dialog).getByRole('button', { name: new RegExp(place) }))
-}
-
-async function searchTo(user: U, place: string) {
-  await pickPlace(user, /Where to\?/, place)
-  fireEvent.change(screen.getAllByLabelText('Pick date')[0]!, { target: { value: DAY } })
-}
-
-async function openTrips(user: U) {
-  await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /My trips/ }))
-  await screen.findByRole('heading', { name: 'My trips', level: 1 })
-}
-
-describe('Demo flow: post, find, request, accept, contact, join until full', () => {
+describe('Scenario 1: post, find, request, accept, contact, join until full', () => {
   it('works end to end across three personas', async () => {
     const user = start()
 

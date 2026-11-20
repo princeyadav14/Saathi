@@ -18,9 +18,9 @@ export default function FlexPicker({
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-2">
       <span className="text-[15px] font-semibold">{label}</span>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1" data-testid="flex-chips">
         {FLEX_PRESETS_MIN.map((m) => (
-          <Chip key={m} selected={value === m} onClick={() => onChange(m)} aria-label={`${label} ${LABEL[m]}`}>
+          <Chip key={m} compact selected={value === m} onClick={() => onChange(m)} aria-label={`${label} ${LABEL[m]}`}>
             {LABEL[m]}
           </Chip>
         ))}

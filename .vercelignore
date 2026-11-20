@@ -1,0 +1,6 @@
+# Personal case-study PDFs and local tooling must never be uploaded
+reference/
+evals/.run.log
+node_modules/
+dist/
+.git/

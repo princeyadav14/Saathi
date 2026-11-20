@@ -16,12 +16,13 @@ import {
   cancelTrip,
   declineRequest,
   incomingRequests,
+  requestImpact,
   outgoingRequests,
   requestOwnerId,
   seatsLeft,
 } from '../lib/rides'
-import { formatDate, formatSpan, formatTime, peopleText, routeText, seatsText } from '../lib/format'
-import { isExpired } from '../lib/time'
+import { compromiseText, formatDate, formatMeeting, formatSpan, formatTime, peopleText, routeText, seatsText, vehicleText } from '../lib/format'
+import { isExpired, leavingSoon } from '../lib/time'
 import { routeCompatible } from '../lib/route'
 import { vehicleName } from '../lib/format'
 import { capacityOf } from '../lib/capacity'
@@ -90,7 +91,7 @@ export default function MyTrips() {
           </p>
         ) : (
           incoming.map((req) => (
-            <IncomingCard key={req.id} req={req} db={db} onAnswer={answer} />
+            <IncomingCard key={req.id} req={req} db={db} now={now} onAnswer={answer} />
           ))
         )}
       </section>
@@ -141,10 +142,11 @@ export default function MyTrips() {
 
 }
 
-function IncomingCard({ req, db, onAnswer }: { req: RideRequest; db: DbState; onAnswer: (r: RideRequest, accept: boolean) => void }) {
+function IncomingCard({ req, db, now, onAnswer }: { req: RideRequest; db: DbState; now: Date; onAnswer: (r: RideRequest, accept: boolean) => void }) {
   const from = db.trips.find((t) => t.id === req.fromTripId)
   const who = db.users.find((u) => u.id === from?.userId)
   const joining = !!req.rideId
+  const impact = requestImpact(db, req)
   if (!from || !who) return null
   return (
     <article aria-label={`Request from ${who.name}`} className="rounded-[var(--radius-card)] border border-ink p-4">
@@ -163,9 +165,18 @@ function IncomingCard({ req, db, onAnswer }: { req: RideRequest; db: DbState; on
           {PLACES_BY_ID[from.fromPlaceId]?.shortName} to {PLACES_BY_ID[from.toPlaceId]?.shortName}
         </strong>
       </p>
-      <p className="tabular text-[15px] text-muted">
-        Meeting {formatTime(req.proposedTime)}, {formatDate(req.proposedTime)}
-      </p>
+      {impact && (
+        <div className="mt-2 rounded-[var(--radius-card)] bg-subtle p-3" aria-label="If you accept">
+          <p className="tabular text-[17px]" data-testid="impact-line">
+            <strong className="font-bold">{formatMeeting(impact.meetingTime, now)}</strong>
+            {' · '}
+            <span className={`font-medium ${impact.myAdjustmentMin === 0 && impact.theirAdjustmentMin === 0 ? 'text-match-ink' : 'text-flex-ink'}`}>{compromiseText(impact)}</span>
+          </p>
+          <p className="text-[15px] text-muted" data-testid="impact-vehicle">
+            {peopleText(impact.totalPeople)} · {vehicleText(impact.vehicle)} · {seatsText(impact.seatsLeft)}
+          </p>
+        </div>
+      )}
       <div className="mt-3 flex gap-2">
         <Button size="sm" onClick={() => onAnswer(req, true)}>
           Accept
@@ -213,7 +224,7 @@ function OutgoingCard({ req, db }: { req: RideRequest; db: DbState }) {
 
 function TripCard({ trip }: { trip: Trip }) {
   const user = useUser()
-  const { db, apply, notify } = useApp()
+  const { db, now, apply, notify } = useApp()
   const navigate = useNavigate()
   const ride = rideOfTrip(trip.id, db.rides)
   const [confirming, setConfirming] = useState(false)
@@ -233,7 +244,10 @@ function TripCard({ trip }: { trip: Trip }) {
             {trip.trainOrFlightNo ? ` ${trip.trainOrFlightNo}` : ''}
           </p>
         </div>
-        <Badge tone={ride ? 'match' : 'neutral'}>{status}</Badge>
+        <div className="flex flex-col items-end gap-1">
+          <Badge tone={ride ? 'match' : 'neutral'}>{status}</Badge>
+          {leavingSoon(trip, now) && <Badge tone="neutral">Leaving soon</Badge>}
+        </div>
       </div>
 
       {ride && <RidePanel ride={ride} myTrip={trip} />}

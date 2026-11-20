@@ -1,0 +1,74 @@
+[
+ {
+  "broken": "Different pickup places are allowed to share",
+  "file": "src/lib/route.ts",
+  "tests_failed": 3,
+  "example": "Different destination, same way > Arjun picking up from Kalyanpur cannot share with Aman picking up at the campus gate"
+ },
+ {
+  "broken": "Opposite directions on the route are allowed",
+  "file": "src/lib/route.ts",
+  "tests_failed": 1,
+  "example": "Rule: different destinations match only along the same route, after the pickup > From Rawatpur, Kanpur Central (ahead) and campus (behind) go opposite ways"
+ },
+ {
+  "broken": "Spans that only touch no longer count as overlapping",
+  "file": "src/lib/time.ts",
+  "tests_failed": 3,
+  "example": "Perfect and flexible matches > Meera (13 Dec 6–7 PM, can leave a day early) shows up for Aman (12 Dec 5–6 PM): \"They'd leave 1 day earlier\""
+ },
+ {
+  "broken": "No 15-minute lead time (set to 0)",
+  "file": "src/config/rules.ts",
+  "tests_failed": 9,
+  "example": "Rule: meeting times are at least 15 minutes away and on a 5-minute mark > At 9:23 PM the earliest meeting time offered is 9:40 PM (never \"9:24 PM\")"
+ },
+ {
+  "broken": "No 5-minute rounding (set to 1)",
+  "file": "src/config/rules.ts",
+  "tests_failed": 9,
+  "example": "Rule: meeting times are at least 15 minutes away and on a 5-minute mark > At 9:23 PM the earliest meeting time offered is 9:40 PM (never \"9:24 PM\")"
+ },
+ {
+  "broken": "A vehicle can be one seat over capacity",
+  "file": "src/lib/capacity.ts",
+  "tests_failed": 8,
+  "example": "Rule: combined people must fit a vehicle every group accepts (smallest one is chosen) > A group of 2 and a group of 3 who only accept cabs cannot share (5 > 4)"
+ },
+ {
+  "broken": "Same-gender-only is ignored",
+  "file": "src/lib/matching.ts",
+  "tests_failed": 5,
+  "example": "Hard filters > Same-gender only, from either side > Priya (same-gender only) does not see Aman"
+ },
+ {
+  "broken": "A user can match with their own trip",
+  "file": "src/lib/matching.ts",
+  "tests_failed": 6,
+  "example": "Hard filters > Edge case: Aman never matches his own other trip"
+ },
+ {
+  "broken": "Perfect matches ranked after flexible ones",
+  "file": "src/lib/matching.ts",
+  "tests_failed": 1,
+  "example": "Ranking: perfect → less total adjustment → same destination → fewer stops → earlier time > Orders four candidates for Aman (5–6 PM, flexible 1 h each way) correctly"
+ },
+ {
+  "broken": "A host cancelling does not end a ride of three or more",
+  "file": "src/lib/rides.ts",
+  "tests_failed": 1,
+  "example": "Cancelling > When Aman (the host) cancels, the ride ends and Rohan and Ishaan are open to match again"
+ },
+ {
+  "broken": "A full ride is not marked full",
+  "file": "src/lib/rides.ts",
+  "tests_failed": 2,
+  "example": "Joining a ride until it is full > Ishaan asks to join; the time is the ride’s 5:30 PM; Aman (host) accepts; the cab is now full"
+ },
+ {
+  "broken": "Leaving soon uses 30 minutes instead of 60",
+  "file": "src/config/rules.ts",
+  "tests_failed": 3,
+  "example": "Rule: \"Leaving soon\" when the leave window ends within the next hour > A window ending in 40 minutes is leaving soon"
+ }
+]

@@ -7,11 +7,11 @@ import { PLACES_BY_ID } from '../config/places'
 import type { Match } from '../lib/matching'
 import type { Trip } from '../data/types'
 import { seatsLeft } from '../lib/rides'
+import { leavingSoon } from '../lib/time'
 import {
   compromiseText,
-  formatDate,
+  formatMeeting,
   formatSpan,
-  formatTime,
   peopleText,
   routeText,
   seatsText,
@@ -31,7 +31,7 @@ export default function MatchCard({
   requested?: boolean
   onAction: () => void
 }) {
-  const { db } = useApp()
+  const { db, now } = useApp()
   const target = match.target
   const trips: Trip[] = target.type === 'ride' ? target.trips : [target.trip]
   const lead = trips[0]!
@@ -47,10 +47,12 @@ export default function MatchCard({
     target.type === 'ride'
       ? `${peopleText(target.ride.totalPeople)} so far`
       : `${owner?.hall ?? ''} · ${peopleText(lead.groupSize)}`
-  const timeLine =
+  const windowLine =
+    target.type === 'ride' ? 'Ride already formed at this time' : `Their leave window: ${formatSpan(lead.windowStart, lead.windowEnd)}`
+  const soon =
     target.type === 'ride'
-      ? `Ride meets ${formatTime(target.ride.meetingTime)}, ${formatDate(target.ride.meetingTime)}`
-      : `Leaves ${formatSpan(lead.windowStart, lead.windowEnd)}`
+      ? leavingSoon({ windowStart: target.ride.meetingTime, windowEnd: target.ride.meetingTime, flexEarlierMin: 0, flexLaterMin: 0 }, now)
+      : leavingSoon(lead, now)
   const seatsNow = target.type === 'ride' ? seatsLeft(target.ride) : 0
   const actionLabel =
     target.type === 'ride' ? `Join ride (${seatsText(seatsNow)})` : 'Request to share'
@@ -87,18 +89,12 @@ export default function MatchCard({
             {from?.shortName} <ArrowRight size={16} aria-hidden /> {to?.shortName}
           </dd>
         </div>
-        <div className="tabular text-muted">
-          <dt className="sr-only">Time</dt>
-          <dd>{timeLine}</dd>
-        </div>
-        <div className={match.kind === 'perfect' ? 'font-medium text-match-ink' : 'font-medium text-flex-ink'}>
-          <dt className="sr-only">Compromise</dt>
-          <dd>{compromiseText(match)}</dd>
-        </div>
-        <div className="tabular">
-          <dt className="sr-only">Meeting time</dt>
-          <dd>
-            Meet {formatTime(match.meetingTime)}, {formatDate(match.meetingTime)}
+        <div className="tabular text-[17px]">
+          <dt className="sr-only">Meeting time and compromise</dt>
+          <dd data-testid="meeting-line">
+            <strong className="font-bold">{formatMeeting(match.meetingTime, now)}</strong>
+            {' · '}
+            <span className={`font-medium ${match.kind === 'perfect' ? 'text-match-ink' : 'text-flex-ink'}`}>{compromiseText(match)}</span>
           </dd>
         </div>
         <div className="flex items-start gap-2 text-muted">
@@ -111,6 +107,11 @@ export default function MatchCard({
           <dd>
             {vehicleText(match.vehicleNeeded)} · {seatsText(match.seatsLeftAfter)} after you join
           </dd>
+        </div>
+        <div className="tabular flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          <dt className="sr-only">Their window</dt>
+          <dd>{windowLine}</dd>
+          {soon && <Badge tone="neutral">Leaving soon</Badge>}
         </div>
       </dl>
 

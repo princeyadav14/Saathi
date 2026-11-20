@@ -94,3 +94,25 @@ Every prompt given to Claude Code while building Saathi, with a one-line outcome
 > Every screen needs an empty state. Keep it clean and Uber-like: one clear black primary button per screen. Then run the demo flow yourself (A posts, B finds and requests, A accepts, B sees the contact, C joins until it's full) and fix anything broken. Short summary, commit, log this prompt. Stop before any deploy.
 
 **Outcome:** All six screens built (Welcome, Find, Post trip, Matches + request sheet, My trips, Settings) with empty/loading/error states. A shrinking ride returns the last trip to open (tested). Demo flow (A posts, B requests, A accepts, B sees contact, C joins until full) runs as a UI test; fixed a My trips bug where the cancel-confirm state reset on re-render. 166 tests pass, build passes. Committed, not deployed.
+
+---
+
+## 6. Polish fixes, evals, Vercel prep
+
+> Checked the app in the browser at phone width. It looks good. A few fixes, then the final step:
+>
+> Fixes:
+> 1. Meeting times must be at least 15 minutes from now and rounded to 5 minutes (it showed "Meet 9:24 PM" at 9:23 PM, and "4:53 PM" on a request).
+> 2. Match card hierarchy: put the meeting time first and bold, with the compromise text on the same line (e.g. "9:40 PM · No change for either of you"). Move their leave window into smaller grey text.
+> 3. If a trip's leave window ends within the next hour, show a small "Leaving soon" label.
+> 4. Incoming requests on My trips must show what accepting means for me, using the same compromise copy as match cards (e.g. "You'd leave 10 min earlier") plus the vehicle and seats ("3 people · fits in a cab").
+> 5. Keep the six flexibility chips (None, 15m, 30m, 1h, 3h, 1 day) on one line at 390px width. Make them slightly smaller or let the row scroll sideways.
+> Add tests for 1, 3 and 4.
+>
+> Final step:
+> 1. Write EVALS.md: (a) the rules → tests table with test count, and the "we broke the rules on purpose and the tests caught it" check; (b) 6 scripted persona scenarios with steps and expected results, marked pass/fail; (c) known limitations (fixed places and routes, no notifications, mocked login, demo data only, no payments, no map).
+> 2. Prepare for Vercel: production build works, vercel.json SPA rewrite, works in a fresh browser with no saved data.
+> 3. Give me the exact commands to deploy with the Vercel CLI. I'll run them myself in a separate terminal.
+> Short summary, commit, log this prompt.
+
+**Outcome:** Meeting times are now 15+ minutes ahead and on 5-minute marks (matching, requests and the request sheet); match cards lead with a bold meeting time and compromise, with the leave window in small grey text and a "Leaving soon" label; incoming requests show the compromise plus people, vehicle and seats; flexibility chips are compact in a single scrollable row. EVALS.md written (rules to tests table, 12/12 deliberate mistakes caught, 6/6 scripted scenarios pass, limitations). Vercel prep done (vercel.json, .vercelignore, Node 22, deep links verified on the built site). 202 tests pass; build passes. Committed, not deployed.

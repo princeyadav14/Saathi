@@ -1,4 +1,4 @@
-import { format, isSameDay } from 'date-fns'
+import { addDays, format, isSameDay } from 'date-fns'
 import type { Place, VehicleType } from '../data/types'
 import { VEHICLES } from '../config/vehicles'
 import type { Direction, TimeFields } from './time'
@@ -80,6 +80,14 @@ export function routeText(dropOrder: string[], myToPlaceId: string, places: Reco
 }
 
 export const formatTime = (iso: string) => format(new Date(iso), 'h:mm a')
+
+/** Meeting time for cards: "9:40 PM" today, "Tomorrow, 9:40 AM", otherwise "Sat 12 Dec, 5:30 PM". */
+export function formatMeeting(iso: string, now: Date): string {
+  const d = new Date(iso)
+  if (isSameDay(d, now)) return formatTime(iso)
+  if (isSameDay(d, addDays(now, 1))) return `Tomorrow, ${formatTime(iso)}`
+  return `${format(d, 'EEE d MMM')}, ${formatTime(iso)}`
+}
 export const formatDate = (iso: string) => format(new Date(iso), 'd MMM')
 
 /** "4:30 PM – 6:00 PM, 12 Dec" or "11:00 PM, 12 Dec – 1:00 AM, 13 Dec". */

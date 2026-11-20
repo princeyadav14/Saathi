@@ -2,7 +2,9 @@ import type { Ride, RideRequest, Trip } from '../data/types'
 import { matchContext, type DbState } from '../data/repository'
 import { capacityOf, planVehicle } from './capacity'
 import { evaluateRide, evaluateTrip, rideMembers, rideOfTrip, type RejectReason, type TripSpec } from './matching'
-import { contains, isExpired, toMin, widenedSpan } from './time'
+import { adjustmentAt, contains, directionAt, earliestMeetingMin, isExpired, toMin, widenedSpan, type Direction } from './time'
+import { TIME_STEP_MIN } from '../config/rules'
+import type { VehicleType } from '../data/types'
 import { validateTrip } from './validation'
 
 /**
@@ -140,7 +142,8 @@ export function sendRequest(
     status: 'pending',
     createdAt: now.toISOString(),
   }
-  if (toMin(proposedTime) < now.getTime() / 60_000) return fail('That time has already passed')
+  if (toMin(proposedTime) < earliestMeetingMin(now)) return fail('Meeting time must be at least 15 minutes from now')
+  if (toMin(proposedTime) % TIME_STEP_MIN !== 0) return fail('Meeting times use 5-minute steps')
   const problem = requestProblem(s, request, now)
   if (problem) return fail(problem)
   return { ok: true, state: { ...s, requests: [...s.requests, request] }, request }
@@ -205,6 +208,41 @@ export function cancelTrip(s: DbState, tripId: string, actorUserId: string, now:
     }
   }
   return { ok: true, state: tidy({ ...s, trips, rides }, now) }
+}
+
+export interface RequestImpact {
+  meetingTime: string
+  myAdjustmentMin: number
+  theirAdjustmentMin: number
+  adjustmentDirection: { me: Direction; them: Direction }
+  totalPeople: number
+  vehicle: VehicleType
+  seatsLeft: number
+}
+
+/**
+ * What accepting a request means for the person who answers it: how far they and the requester
+ * move from their preferred spans, and the vehicle and seats the shared ride would have.
+ * For a ride, the answerer is the host trip and the vehicle is the ride's fixed one.
+ */
+export function requestImpact(s: DbState, req: RideRequest): RequestImpact | null {
+  const from = findTrip(s, req.fromTripId)
+  const ride = req.rideId ? findRide(s, req.rideId) : undefined
+  const mine = ride ? findTrip(s, ride.hostTripId) : findTrip(s, req.toTripId)
+  if (!from || !mine) return null
+  const t = toMin(req.proposedTime)
+  const totalPeople = (ride ? ride.totalPeople : mine.groupSize) + from.groupSize
+  const vehicle = ride ? ride.vehicle : planVehicle(totalPeople, [mine.vehiclePrefs, from.vehiclePrefs])?.vehicle
+  if (!vehicle) return null
+  return {
+    meetingTime: req.proposedTime,
+    myAdjustmentMin: adjustmentAt(mine, t),
+    theirAdjustmentMin: adjustmentAt(from, t),
+    adjustmentDirection: { me: directionAt(mine, t), them: directionAt(from, t) },
+    totalPeople,
+    vehicle,
+    seatsLeft: capacityOf(vehicle) - totalPeople,
+  }
 }
 
 /** Seats left in a ride. */

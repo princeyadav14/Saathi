@@ -1,4 +1,5 @@
 import type { Trip } from '../data/types'
+import { LEAVING_SOON_MIN, MIN_LEAD_MIN, TIME_STEP_MIN } from '../config/rules'
 
 /** The time fields of a trip. Everything here works in epoch minutes. */
 export type TimeFields = Pick<Trip, 'windowStart' | 'windowEnd' | 'flexEarlierMin' | 'flexLaterMin'>
@@ -50,6 +51,12 @@ export function directionAt(t: TimeFields, at: number): Direction {
   return 'none'
 }
 
+export const roundUp = (min: number, step = TIME_STEP_MIN) => Math.ceil(min / step) * step
+export const roundDown = (min: number, step = TIME_STEP_MIN) => Math.floor(min / step) * step
+
+/** The earliest meeting time offered right now: 15 minutes ahead, rounded up to 5 minutes. */
+export const earliestMeetingMin = (now: Date): number => roundUp(now.getTime() / 60_000 + MIN_LEAD_MIN)
+
 export interface MeetingTime {
   /** Epoch minutes. */
   time: number
@@ -59,21 +66,24 @@ export interface MeetingTime {
 
 /**
  * The meeting time inside both widened spans that minimises max(adjA, adjB), then adjA + adjB,
- * then is the earliest such time. Rounded to the whole minute. Null if the spans don't overlap.
- * `notBefore` (epoch minutes, usually "now") stops it proposing a time that has already passed.
+ * then is the earliest such time. Always a multiple of 5 minutes. Null if the spans don't overlap
+ * on a 5-minute mark. `notBefore` (epoch minutes, usually earliestMeetingMin(now)) stops it proposing
+ * a time that is too soon.
  *
  * Both objectives are convex and piecewise linear, so the optimum is at one of the breakpoints:
  * the span edges, the preferred-span edges, or where one trip's adjustment equals the other's.
  */
 export function bestMeetingTime(a: TimeFields, b: TimeFields, notBefore = -Infinity): MeetingTime | null {
   const overlap = intersect(widenedSpan(a), widenedSpan(b))
-  const range = overlap && intersect(overlap, { start: Math.ceil(notBefore), end: Infinity })
-  if (!range) return null
+  if (!overlap) return null
+  const lo = roundUp(Math.max(overlap.start, notBefore))
+  const hi = roundDown(overlap.end)
+  if (lo > hi) return null
   const pa = preferredSpan(a)
   const pb = preferredSpan(b)
   const raw = [
-    range.start,
-    range.end,
+    lo,
+    hi,
     pa.start,
     pa.end,
     pb.start,
@@ -81,9 +91,14 @@ export function bestMeetingTime(a: TimeFields, b: TimeFields, notBefore = -Infin
     (pa.start + pb.end) / 2,
     (pb.start + pa.end) / 2,
   ]
-  const candidates = raw
-    .map((x) => Math.round(Math.min(range.end, Math.max(range.start, x))))
-    .sort((x, y) => x - y)
+  const candidates = [
+    ...new Set(
+      raw.flatMap((x) => {
+        const c = Math.min(hi, Math.max(lo, x))
+        return [roundDown(c), roundUp(c)]
+      }),
+    ),
+  ].sort((x, y) => x - y)
 
   let best: MeetingTime | null = null
   for (const time of candidates) {
@@ -96,6 +111,11 @@ export function bestMeetingTime(a: TimeFields, b: TimeFields, notBefore = -Infin
     }
   }
   return best
+}
+
+/** The leave window ends within the next hour (and the trip hasn't expired): show "Leaving soon". */
+export function leavingSoon(t: TimeFields, now: Date): boolean {
+  return !isExpired(t, now) && toMin(t.windowEnd) <= now.getTime() / 60_000 + LEAVING_SOON_MIN
 }
 
 /** A trip has expired once even its latest acceptable time is in the past. */
