@@ -1,8 +1,9 @@
 import type { Ride, RideRequest, Trip } from '../data/types'
 import { matchContext, type DbState } from '../data/repository'
 import { capacityOf, planVehicle } from './capacity'
-import { evaluateRide, evaluateTrip, rideMembers, rideOfTrip, type RejectReason } from './matching'
-import { contains, toMin, widenedSpan } from './time'
+import { evaluateRide, evaluateTrip, rideMembers, rideOfTrip, type RejectReason, type TripSpec } from './matching'
+import { contains, isExpired, toMin, widenedSpan } from './time'
+import { validateTrip } from './validation'
 
 /**
  * What can happen to requests and rides: send, accept, decline, cancel.
@@ -86,6 +87,27 @@ function tidy(s: DbState, now: Date): DbState {
   })
   state = { ...state, requests }
   return state
+}
+
+/** Post a new trip after validating it like the form does. */
+export function postTrip(s: DbState, spec: TripSpec, actorUserId: string, now: Date): OpResult<{ trip: Trip }> {
+  const user = s.users.find((u) => u.id === actorUserId)
+  if (!user || spec.userId !== actorUserId) return fail('Sign in to post a trip')
+  const firstError = Object.values(validateTrip(spec, user))[0]
+  if (firstError) return fail(firstError)
+  if (isExpired(spec, now)) return fail('That time has already passed')
+  const trip: Trip = { ...spec, id: newId('trip'), status: 'open', createdAt: now.toISOString() }
+  return { ok: true, state: { ...s, trips: [...s.trips, trip] }, trip }
+}
+
+/** Pending requests waiting for this user to accept or decline. */
+export const incomingRequests = (s: DbState, userId: string): RideRequest[] =>
+  s.requests.filter((r) => r.status === 'pending' && requestOwnerId(s, r) === userId)
+
+/** Requests this user sent from any of their trips, newest first. */
+export const outgoingRequests = (s: DbState, userId: string): RideRequest[] => {
+  const mine = new Set(s.trips.filter((t) => t.userId === userId).map((t) => t.id))
+  return s.requests.filter((r) => mine.has(r.fromTripId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 /** Send a request to share with a trip, or to join a ride (proposed time = the ride's time). */

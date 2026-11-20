@@ -184,6 +184,9 @@ export function compareMatches(a: Match, b: Match): number {
 
 const targetId = (m: Match) => (m.target.type === 'trip' ? m.target.trip.id : m.target.ride.id)
 
+/** Stable key for a match target, e.g. "trip:t03" or "ride:ride-1". */
+export const targetKey = (m: Match) => `${m.target.type}:${targetId(m)}`
+
 /**
  * All matches for me: open trips not yet in a ride, plus rides with room.
  * If my own trip is already in a ride, there's nothing to search for: others can join my ride,

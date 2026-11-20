@@ -76,3 +76,21 @@ Every prompt given to Claude Code while building Saathi, with a one-line outcome
 > Short summary when done: what changed, test count, anything I must decide. Commit and log this prompt.
 
 **Outcome:** Fixed routes replace distance maths (geo.ts removed, place IDs now kebab-case). Data layer added: async repository + localStorage (reseeds after 3 days), seed (12 personas, 33 trips, 2 rides, 3 pending requests), rides.ts (send/accept/decline/cancel). Map removed from scope and deps. 156 tests pass; build passes. Committed.
+
+---
+
+## 5. Build all the screens
+
+> Keep both decisions as they are: places on no route match only the exact same destination, and a ride with one trip left ends. Make sure that remaining trip goes back to "open" and shows up in search again.
+>
+> Now build all the screens in one go, using the design system from Phase 0 and CLAUDE.md §7 (no map):
+> 1. Welcome: IITK email sign-in (domain check only) + "Try demo as…" persona picker
+> 2. Find: "Where to?" place picker, date chips, group size stepper, results in Perfect and Flexible sections with "Join ride (N seats left)" cards and the drop-order line, and a "Post your trip" nudge
+> 3. Post trip: the full form with two flexibility controls and the live summary line; pre-filled when coming from a search
+> 4. Request sheet: shows both sides of the compromise, time editable within both people's limits
+> 5. My trips: my trips, ride members and seats left, incoming/outgoing requests with accept/decline, WhatsApp link shown only after acceptance, and a badge for pending requests
+> 6. Settings: switch persona, reset demo data
+>
+> Every screen needs an empty state. Keep it clean and Uber-like: one clear black primary button per screen. Then run the demo flow yourself (A posts, B finds and requests, A accepts, B sees the contact, C joins until it's full) and fix anything broken. Short summary, commit, log this prompt. Stop before any deploy.
+
+**Outcome:** All six screens built (Welcome, Find, Post trip, Matches + request sheet, My trips, Settings) with empty/loading/error states. A shrinking ride returns the last trip to open (tested). Demo flow (A posts, B requests, A accepts, B sees contact, C joins until full) runs as a UI test; fixed a My trips bug where the cancel-confirm state reset on re-render. 166 tests pass, build passes. Committed, not deployed.

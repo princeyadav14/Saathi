@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DbState } from '../data/repository'
 import type { Trip } from '../data/types'
-import { acceptRequest, cancelTrip, declineRequest, sendRequest } from './rides'
+import { acceptRequest, cancelTrip, declineRequest, postTrip, sendRequest } from './rides'
 import { findMatches } from './matching'
 import { matchContext } from '../data/repository'
 import { at, NOW, trip, USERS } from './__fixtures__/personas'
@@ -155,5 +155,45 @@ describe('Cancelling', () => {
   })
   it('Nobody can cancel someone else’s trip', () => {
     expect(cancelTrip(world(), 'aman-t', 'rohan', NOW).ok).toBe(false)
+  })
+})
+
+describe('When a ride shrinks to one trip, it ends and that trip is open again', () => {
+  it('Rohan leaves a two-trip ride: Aman’s trip goes back to "open", the ride ends, and Aman shows up in search again', () => {
+    const sent = must(ask(world(), 'rohan-t', 'rohan', { to: 'aman-t', time: at('17:30') }))
+    const formed = must(acceptRequest(sent.state, sent.request.id, 'aman', NOW)).state
+    const after = must(cancelTrip(formed, 'rohan-t', 'rohan', NOW)).state
+    expect(after.rides).toEqual([])
+    expect(after.trips.find((t) => t.id === 'aman-t')!.status).toBe('open')
+    const ishaan = after.trips.find((t) => t.id === 'ishaan-t')!
+    const ids = findMatches(ishaan, matchContext(after, NOW)).map((m) => (m.target.type === 'trip' ? m.target.trip.id : m.target.ride.id))
+    expect(ids).toContain('aman-t')
+  })
+  it('A full ride of three where a non-host leaves keeps going with the host, and the freed seat reopens the trips', () => {
+    const a = must(ask(world(), 'rohan-t', 'rohan', { to: 'aman-t', time: at('17:30') }))
+    const ride = must(acceptRequest(a.state, a.request.id, 'aman', NOW))
+    const j = must(ask(ride.state, 'ishaan-t', 'ishaan', { ride: ride.ride.id }))
+    const full = must(acceptRequest(j.state, j.request.id, 'aman', NOW)).state
+    expect(full.trips.find((t) => t.id === 'aman-t')!.status).toBe('full')
+    const after = must(cancelTrip(full, 'ishaan-t', 'ishaan', NOW)).state
+    expect(after.rides).toHaveLength(1)
+    expect(after.trips.find((t) => t.id === 'aman-t')!.status).toBe('open')
+  })
+})
+
+describe('Posting a trip', () => {
+  it('A valid trip from Kabir is added as open', () => {
+    const r = must(postTrip(world(), { ...trip('kabir'), id: undefined, status: undefined }, 'kabir', NOW))
+    expect(r.trip.status).toBe('open')
+    expect(r.state.trips).toHaveLength(world().trips.length + 1)
+  })
+  it('A trip whose time has already passed is refused', () => {
+    expect(postTrip(world(), trip('kabir', { windowStart: at('06:00', 10), windowEnd: at('07:00', 10) }), 'kabir', NOW)).toEqual({
+      ok: false,
+      error: 'That time has already passed',
+    })
+  })
+  it('Nobody can post a trip as someone else', () => {
+    expect(postTrip(world(), trip('aman'), 'kabir', NOW).ok).toBe(false)
   })
 })
