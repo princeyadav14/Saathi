@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateRide, evaluateTrip, findMatches, searchSpec, type Match } from './matching'
-import { compromiseText, vehicleText } from './format'
+import { compromiseText, routeText, vehicleText } from './format'
+import { PLACES_BY_ID } from '../config/places'
 import { at, ctx, ride, trip } from './__fixtures__/personas'
 
 const names = (ms: Match[]) => ms.map((m) => (m.target.type === 'trip' ? m.target.trip.id : m.target.ride.id))
@@ -51,22 +52,33 @@ describe('Perfect and flexible matches', () => {
 describe('Different destination, same way', () => {
   it('Meera going to Z Square shares with Aman going to Kanpur Central: Z Square is on the way', () => {
     const aman = trip('aman')
-    const meera = trip('meera', { toPlaceId: 'zsquare' })
+    const meera = trip('meera', { toPlaceId: 'z-square' })
     const r = evaluateTrip(aman, meera, ctx([aman, meera]))
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.match.sameDestination).toBe(false)
-    expect(r.match.detourKm).toBeGreaterThan(0)
-    expect(r.match.detourKm).toBeLessThan(1)
+    expect(r.match.dropOrder).toEqual(['z-square', 'kanpur-central'])
+    expect(routeText(r.match.dropOrder, aman.toPlaceId, PLACES_BY_ID)).toBe('Drops at Z Square first, then goes on to Central')
   })
-  it('Arjun picking up from Kalyanpur is too far from the campus gate to share with Aman', () => {
+  it('Aman going to Kanpur Central and Arjun going to Lucknow Airport are not on one route, so no match', () => {
+    const aman = trip('aman')
+    const arjun = trip('arjun', { toPlaceId: 'lucknow-airport' })
+    expect(evaluateTrip(aman, arjun, ctx([aman, arjun]))).toEqual({ ok: false, reason: 'route' })
+  })
+  it('Return trip: Rohan (Central → campus) and Ishaan (Central → Rawatpur) share; Ishaan is dropped first', () => {
+    const rohan = trip('rohan', { fromPlaceId: 'kanpur-central', toPlaceId: 'iitk-gate' })
+    const ishaan = trip('ishaan', { fromPlaceId: 'kanpur-central', toPlaceId: 'rawatpur' })
+    const r = evaluateTrip(rohan, ishaan, ctx([rohan, ishaan]))
+    expect(r.ok && r.match.dropOrder).toEqual(['rawatpur', 'iitk-gate'])
+  })
+  it('Arjun picking up from Kalyanpur cannot share with Aman picking up at the campus gate', () => {
     const aman = trip('aman')
     const arjun = trip('arjun', { fromPlaceId: 'kalyanpur' })
     expect(evaluateTrip(aman, arjun, ctx([aman, arjun]))).toEqual({ ok: false, reason: 'pickup' })
   })
   it('Return trip: Rohan (Central → campus) and Arjun (Central → Lucknow Airport) go opposite ways', () => {
-    const rohan = trip('rohan', { fromPlaceId: 'kanpurCentral', toPlaceId: 'iitk' })
-    const arjun = trip('arjun', { fromPlaceId: 'kanpurCentral', toPlaceId: 'lkoAirport' })
+    const rohan = trip('rohan', { fromPlaceId: 'kanpur-central', toPlaceId: 'iitk-gate' })
+    const arjun = trip('arjun', { fromPlaceId: 'kanpur-central', toPlaceId: 'lucknow-airport' })
     expect(evaluateTrip(rohan, arjun, ctx([rohan, arjun]))).toEqual({ ok: false, reason: 'route' })
   })
 })
@@ -171,16 +183,18 @@ describe('Joining an existing ride', () => {
     const aman = trip('aman', { windowStart: at('18:00'), windowEnd: at('18:30'), flexEarlierMin: 15 })
     expect(evaluateRide(aman, theRide, ctx([rohan, sneha, aman], [theRide]))).toEqual({ ok: false, reason: 'time' })
   })
-  it('Aman with a friend (2 people) can join only by switching the ride to a big cab, which everyone accepts', () => {
+  it('Aman with a friend (2 people) cannot join: the cab has 1 seat and the vehicle never changes', () => {
     const aman = trip('aman', { groupSize: 2 })
-    const r = evaluateRide(aman, theRide, ctx([rohan, sneha, aman], [theRide]))
-    expect(r.ok).toBe(true)
-    if (r.ok) expect(vehicleText(r.match.vehicleNeeded, r.match.vehicleChanged)).toBe('Ride would switch to a big cab')
+    expect(evaluateRide(aman, theRide, ctx([rohan, sneha, aman], [theRide]))).toEqual({ ok: false, reason: 'vehicle' })
   })
-  it('If Sneha only accepts a cab, the ride cannot grow past 4 and Aman + friend are turned away', () => {
-    const snehaCabOnly = { ...sneha, vehiclePrefs: ['cab' as const] }
-    const aman = trip('aman', { groupSize: 2 })
-    expect(evaluateRide(aman, theRide, ctx([rohan, snehaCabOnly, aman], [theRide]))).toEqual({ ok: false, reason: 'vehicle' })
+  it('Arjun, who only rides autos, cannot join a cab ride', () => {
+    const arjun = trip('arjun', { vehiclePrefs: ['auto'] })
+    expect(evaluateRide(arjun, theRide, ctx([rohan, sneha, arjun], [theRide]))).toEqual({ ok: false, reason: 'vehicle' })
+  })
+  it('Meera going to Z Square can join the Central ride: she is dropped first', () => {
+    const meera = trip('meera', { toPlaceId: 'z-square' })
+    const r = evaluateRide(meera, theRide, ctx([rohan, sneha, meera], [theRide]))
+    expect(r.ok && routeText(r.match.dropOrder, meera.toPlaceId, PLACES_BY_ID)).toBe('Drops you at Z Square first, then goes on to Central')
   })
   it("Rohan and Sneha's trips are hidden from search on their own; the ride is shown instead", () => {
     const aman = trip('aman')
@@ -199,11 +213,11 @@ describe('Joining an existing ride', () => {
   })
 })
 
-describe('Ranking: perfect → less total adjustment → less detour → earlier time', () => {
+describe('Ranking: perfect → less total adjustment → same destination → fewer stops → earlier time', () => {
   it('Orders four candidates for Aman (5–6 PM, flexible 1 h each way) correctly', () => {
     const aman = trip('aman', { flexEarlierMin: 60, flexLaterMin: 60 })
     const perfectSameDest = trip('rohan', { id: 'A-perfect-same-dest', windowStart: at('17:45'), windowEnd: at('18:30') })
-    const perfectOnTheWay = trip('meera', { id: 'B-perfect-zsquare', toPlaceId: 'zsquare', windowStart: at('17:00'), windowEnd: at('17:30') })
+    const perfectOnTheWay = trip('meera', { id: 'B-perfect-zsquare', toPlaceId: 'z-square', windowStart: at('17:00'), windowEnd: at('17:30') })
     const flex20 = trip('arjun', { id: 'C-flex-20min', windowStart: at('18:20'), windowEnd: at('19:00') })
     const flex50 = trip('ishaan', { id: 'D-flex-50min', windowStart: at('15:30'), windowEnd: at('16:10') })
     const all = [aman, flex50, flex20, perfectOnTheWay, perfectSameDest]
@@ -218,7 +232,7 @@ describe('Ranking: perfect → less total adjustment → less detour → earlier
 })
 
 describe('Searching without posting', () => {
-  const search = searchSpec({ userId: 'kabir', fromPlaceId: 'iitk', toPlaceId: 'kanpurCentral', dateYmd: '2026-12-12', groupSize: 1 })
+  const search = searchSpec({ userId: 'kabir', fromPlaceId: 'iitk-gate', toPlaceId: 'kanpur-central', dateYmd: '2026-12-12', groupSize: 1 })
 
   it('Searching "Kanpur Central, 12 Dec" shows every trip that day as Perfect', () => {
     const morning = trip('aman', { id: 'morning', windowStart: at('08:00'), windowEnd: at('09:00') })

@@ -40,10 +40,10 @@ IN scope:
 - Group rides: a ride keeps accepting more people/groups until the vehicle's capacity is reached.
 - Send a request to join/share, accept/decline; WhatsApp contact revealed only after acceptance.
 - "My trips": posted trips, incoming and outgoing requests, who's in the ride, seats left.
-- Small map: background on home, route line on each match.
 - Demo mode: switch between seeded personas so a reviewer can see both sides of a request.
 
 OUT of scope / future (mention in the UI where relevant, do not half-build):
+- Maps of any kind (home background map, route lines). Future scope.
 - Picking any address on a map (prototype uses a fixed list of ~12 common places; open map search is next).
 - Staff accounts (students only for now).
 - Fare estimates or savings numbers, payments, live GPS tracking, in-app chat, push notifications,
@@ -71,6 +71,7 @@ Defaults: when purpose is train or flight, flexLaterMin defaults to 0 (leaving l
 
 Ride (formed once a request is accepted): { id, tripIds[], vehicle, meetingTime, totalPeople }
   A ride stays open for more people until totalPeople reaches the vehicle's capacity.
+  The vehicle is fixed when the ride forms (no upgrades). The first trip is host; if the host cancels, the ride ends.
 
 Request: { id, fromTripId, toTripId or rideId, proposedTime, status: pending|accepted|declined|withdrawn, createdAt }
 
@@ -83,11 +84,13 @@ Time:
 - If the preferred spans overlap → adjustments are 0 → **Perfect match**. Otherwise → **Flexible match**.
 - For joining an existing ride, the new trip must be compatible with the ride's meeting time.
 
-Route (straight-line approximation, haversine; this is a stated prototype assumption):
-- Pickups must be within 2 km of each other.
-- Destinations: same if within 2 km. Otherwise "on the way": with nearer drop X and farther drop Y from origin O,
-  detour = d(O,X) + d(X,Y) − d(O,Y). Compatible if detour ≤ 25% of d(O,Y) and ≤ 8 km.
-- Return trips (e.g. station → campus) work the same way.
+Route (fixed routes in src/config/routes.ts, ordered place IDs; no distance maths):
+- city: iitk-gate → kalyanpur → rawatpur → swaroop-nagar → moti-jheel → z-square → kanpur-central → anwarganj.
+  Places on no route (airports, Lucknow, Rave Moti) match only the exact same destination.
+- Everyone must have the same "from" place.
+- Same destination = match. Different destinations match only if all are on the same route after the pickup,
+  in the same direction; the earlier stop is dropped first. Return trips read the route in reverse.
+- Copy: "Drops you at Z Square first, then goes on to Central".
 
 Group size and vehicle:
 - Combined people (all groups together) must fit at least one vehicle type that every group accepts.
@@ -96,24 +99,24 @@ Group size and vehicle:
 Hard filters: never match a user with themselves; exclude cancelled/full/expired trips; respect sameGenderOnly
 from either side; no shared vehicle type with enough capacity = no match.
 
-Ranking: perfect before flexible → lower total adjustment → lower detour → earlier time.
+Ranking: perfect before flexible → lower total adjustment → same destination → fewer stops → earlier time.
 
 Each match returns: { trip or ride, kind, meetingTime, myAdjustmentMin, theirAdjustmentMin, adjustmentDirection,
-  detourKm, sameDestination, vehicleNeeded, seatsLeftAfter }.
+  dropOrder, sameDestination, vehicleNeeded, seatsLeftAfter }.
 
 Human-readable compromise copy (important): "You'd leave 40 min earlier", "They'd leave 1 day earlier",
 "No change for either of you". Durations ≥ 24h shown in days, ≥ 60 min in hours + min.
 
 ## 7. Screens (mobile-first)
 1. Welcome / sign-in (IITK email, name, hall, gender optional) + "Try demo as…" persona picker.
-2. Home: small map on top (Leaflet, light/greyscale tiles), bottom sheet with a large "Where to?" search field,
+2. Home (no map; future scope):  a large "Where to?" search field,
    date chips (Today, Tomorrow, pick date), "How many of you?" stepper, and a demand line like
    "14 trips to Kanpur Central this week".
 3. Post a trip: from/to pickers, date, leave-between start/end, two flexibility controls ("Can leave earlier by",
    "Can leave later by") with presets 0 · 15m · 30m · 1h · 3h · 1 day, group size (1–8), vehicle types okay,
    purpose, same-gender toggle. Live summary: "You'll see people leaving between 4:30 PM and 6:00 PM, 12 Dec".
 4. Matches: "Perfect matches" then "Flexible matches". Card = initials avatar, name, hall, group size,
-   from → to, their span, compromise badge, detour, vehicle needed + seats left, "Request to share" button.
+   from → to, their span, compromise badge, drop order, vehicle needed + seats left, "Request to share" button.
    Existing rides with free seats show as "Join ride (2 seats left)".
    Search-only users get a nudge: "Post your trip so people going your way can find you."
 5. Request sheet: proposed time pre-filled with the best meeting time; editable within both widened spans.
@@ -133,7 +136,7 @@ Empty states, loading states and error states are required on every screen.
 - Accessibility: WCAG AA contrast, visible focus rings, labels on every input.
 
 ## 9. Tech
-- Vite + React + TypeScript + Tailwind CSS. react-leaflet for the map. lucide-react icons. date-fns.
+- Vite + React + TypeScript + Tailwind CSS + react-router-dom. lucide-react icons. date-fns. No map library.
 - State in localStorage with seeded data (30–40 realistic trips over the next 10 days, ~15 personas with Indian
   names and IITK halls, a mix of group sizes, and 2–3 rides that already have people and free seats).
   A "Reset demo data" control in settings.

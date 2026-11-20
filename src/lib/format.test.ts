@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { compromiseText, detourText, formatDuration, formatSpan, peopleText, reachSummary, seatsText, vehicleText } from './format'
+import { compromiseText, formatDuration, formatSpan, peopleText, reachSummary, routeText, seatsText, vehicleText } from './format'
+import { PLACES_BY_ID } from '../config/places'
 import { at } from './__fixtures__/personas'
 
 describe('Copy: durations (≥ 60 min in hours + min, ≥ 24 h in days)', () => {
@@ -37,7 +38,7 @@ describe('Copy: the compromise, always from both sides', () => {
   })
 })
 
-describe('Copy: vehicle, seats, people, detour', () => {
+describe('Copy: vehicle, seats, people, route', () => {
   it('"Fits in a cab" / "Fits in an auto" for regular vehicles', () => {
     expect(vehicleText('cab')).toBe('Fits in a cab')
     expect(vehicleText('auto')).toBe('Fits in an auto')
@@ -46,18 +47,23 @@ describe('Copy: vehicle, seats, people, detour', () => {
     expect(vehicleText('bigAuto')).toBe('Needs a big auto')
     expect(vehicleText('bigCab')).toBe('Needs a big cab')
   })
-  it('"Ride would switch to a big cab" when joining upgrades the vehicle', () => {
-    expect(vehicleText('bigCab', true)).toBe('Ride would switch to a big cab')
-  })
   it('Seats: "2 seats left", "1 seat left", "Full"', () => {
     expect([seatsText(2), seatsText(1), seatsText(0)]).toEqual(['2 seats left', '1 seat left', 'Full'])
   })
   it('People: "1 person", "3 people"', () => {
     expect([peopleText(1), peopleText(3)]).toEqual(['1 person', '3 people'])
   })
-  it('Detour: "Same destination" or "On the way, +1.4 km"', () => {
-    expect(detourText(0, true)).toBe('Same destination')
-    expect(detourText(1.36, false)).toBe('On the way, +1.4 km')
+  it('Route: "Same destination" when everyone gets off at one place', () => {
+    expect(routeText(['kanpur-central'], 'kanpur-central', PLACES_BY_ID)).toBe('Same destination')
+  })
+  it('Route: "Drops you at Z Square first, then goes on to Central" when my stop comes first', () => {
+    expect(routeText(['z-square', 'kanpur-central'], 'z-square', PLACES_BY_ID)).toBe('Drops you at Z Square first, then goes on to Central')
+  })
+  it('Route: "Drops at Z Square first, then goes on to Central" when my stop is the later one', () => {
+    expect(routeText(['z-square', 'kanpur-central'], 'kanpur-central', PLACES_BY_ID)).toBe('Drops at Z Square first, then goes on to Central')
+  })
+  it('Route: three stops read in order', () => {
+    expect(routeText(['rawatpur', 'moti-jheel', 'anwarganj'], 'anwarganj', PLACES_BY_ID)).toBe('Drops at Rawatpur, then Moti Jheel, then Anwarganj')
   })
 })
 

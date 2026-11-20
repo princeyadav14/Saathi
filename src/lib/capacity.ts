@@ -17,23 +17,21 @@ export function smallestFit(total: number, allowed: VehicleType[]): VehicleType 
 export interface VehiclePlan {
   vehicle: VehicleType
   seatsLeft: number
-  /** True when joining would switch an existing ride to a different vehicle. */
-  changed: boolean
+}
+
+/** For a new ride: the smallest vehicle every group accepts that seats everyone. Null = none. */
+export function planVehicle(total: number, prefs: VehicleType[][]): VehiclePlan | null {
+  const v = smallestFit(total, commonVehicles(prefs))
+  return v ? { vehicle: v, seatsLeft: capacityOf(v) - total } : null
 }
 
 /**
- * Picks the vehicle for a set of groups. An existing ride keeps its vehicle if everyone
- * (including the newcomer) accepts it and it still fits; otherwise it switches to the smallest
- * vehicle everyone accepts that fits. Null = no shared vehicle is big enough.
+ * For an existing ride: the vehicle is fixed when the ride forms. A newcomer must accept that
+ * vehicle and fit in the seats left. Null = can't join.
  */
-export function planVehicle(total: number, prefs: VehicleType[][], current?: VehicleType): VehiclePlan | null {
-  const common = commonVehicles(prefs)
-  if (current && common.includes(current) && capacityOf(current) >= total) {
-    return { vehicle: current, seatsLeft: capacityOf(current) - total, changed: false }
-  }
-  const v = smallestFit(total, common)
-  if (!v) return null
-  return { vehicle: v, seatsLeft: capacityOf(v) - total, changed: current !== undefined && v !== current }
+export function planJoin(vehicle: VehicleType, totalAfter: number, newcomerPrefs: VehicleType[]): VehiclePlan | null {
+  if (!newcomerPrefs.includes(vehicle) || capacityOf(vehicle) < totalAfter) return null
+  return { vehicle, seatsLeft: capacityOf(vehicle) - totalAfter }
 }
 
 /** Form-level check: can this group ride in any vehicle it has allowed? Null = fine. */

@@ -12,8 +12,8 @@ import {
   widenedSpan,
   type Direction,
 } from './time'
-import { routeCompatible } from './geo'
-import { planVehicle } from './capacity'
+import { routeCompatible } from './route'
+import { planJoin, planVehicle } from './capacity'
 
 /**
  * Matching rules (CLAUDE.md §6). Pure functions: everything they need comes in through
@@ -42,11 +42,10 @@ export interface Match {
   myAdjustmentMin: number
   theirAdjustmentMin: number
   adjustmentDirection: { me: Direction; them: Direction }
-  detourKm: number
   sameDestination: boolean
+  /** Place ids in the order people get dropped. */
+  dropOrder: string[]
   vehicleNeeded: VehicleType
-  /** Joining would switch an existing ride to a bigger (or different) vehicle. */
-  vehicleChanged: boolean
   seatsLeftAfter: number
   totalPeopleAfter: number
 }
@@ -59,8 +58,8 @@ export type RejectReason =
   | 'inRide' // already part of a ride; the ride is shown instead
   | 'gender' // a same-gender-only preference isn't met
   | 'time' // widened spans don't overlap
-  | 'pickup' // pickups more than 2 km apart
-  | 'route' // drops too far off each other's way
+  | 'pickup' // different pickup places
+  | 'route' // destinations not on one route in the same direction
   | 'vehicle' // no vehicle everyone accepts can seat everyone
   | 'unknownPlace'
 
@@ -75,14 +74,10 @@ export function genderCompatible(parties: { user?: User; sameGenderOnly: boolean
   return genders.every((g) => g !== undefined && g === genders[0])
 }
 
-function placesFor(trips: Pick<Trip, 'fromPlaceId' | 'toPlaceId'>[], ctx: MatchContext) {
-  const pickups = trips.map((t) => ctx.places[t.fromPlaceId])
-  const drops = trips.map((t) => ctx.places[t.toPlaceId])
-  if (pickups.some((p) => !p) || drops.some((p) => !p)) return null
-  return { pickups: pickups as Place[], drops: drops as Place[] }
-}
+const knownPlaces = (legs: Pick<Trip, 'fromPlaceId' | 'toPlaceId'>[], ctx: MatchContext) =>
+  legs.every((l) => ctx.places[l.fromPlaceId] && ctx.places[l.toPlaceId])
 
-function rideOf(tripId: string | undefined, rides: Ride[]): Ride | undefined {
+export function rideOfTrip(tripId: string | undefined, rides: Ride[]): Ride | undefined {
   return tripId === undefined ? undefined : rides.find((r) => r.tripIds.includes(tripId))
 }
 
@@ -93,26 +88,17 @@ export function evaluateTrip(me: TripSpec, other: Trip, ctx: MatchContext): Matc
   if (other.userId === me.userId || other.id === me.id) return reject('self')
   if (other.status !== 'open') return reject('notOpen')
   if (isExpired(other, ctx.now)) return reject('expired')
-  if (rideOf(other.id, ctx.rides)) return reject('inRide')
+  if (rideOfTrip(other.id, ctx.rides)) return reject('inRide')
 
-  const meUser = ctx.users[me.userId]
-  const otherUser = ctx.users[other.userId]
-  if (
-    !genderCompatible([
-      { user: meUser, sameGenderOnly: me.sameGenderOnly },
-      { user: otherUser, sameGenderOnly: other.sameGenderOnly },
-    ])
-  ) {
-    return reject('gender')
-  }
+  const parties = [me, other].map((t) => ({ user: ctx.users[t.userId], sameGenderOnly: t.sameGenderOnly }))
+  if (!genderCompatible(parties)) return reject('gender')
 
   const meeting = bestMeetingTime(me, other, nowMin(ctx))
   if (!meeting) return reject('time')
 
-  const places = placesFor([me, other], ctx)
-  if (!places) return reject('unknownPlace')
-  const route = routeCompatible(places.pickups, places.drops)
-  if (!route.compatible) return reject(route.reason === 'pickup' ? 'pickup' : 'route')
+  if (!knownPlaces([me, other], ctx)) return reject('unknownPlace')
+  const route = routeCompatible([me, other])
+  if (!route.compatible) return reject(route.reason)
 
   const total = me.groupSize + other.groupSize
   const plan = planVehicle(total, [me.vehiclePrefs, other.vehiclePrefs])
@@ -127,21 +113,24 @@ export function evaluateTrip(me: TripSpec, other: Trip, ctx: MatchContext): Matc
       myAdjustmentMin: meeting.adjA,
       theirAdjustmentMin: meeting.adjB,
       adjustmentDirection: { me: directionAt(me, meeting.time), them: directionAt(other, meeting.time) },
-      detourKm: route.detourKm,
       sameDestination: route.sameDestination,
+      dropOrder: route.dropOrder,
       vehicleNeeded: plan.vehicle,
-      vehicleChanged: false,
       seatsLeftAfter: plan.seatsLeft,
       totalPeopleAfter: total,
     },
   }
 }
 
-/** Me against an existing ride. The ride's meeting time is fixed; I must be able to make it. */
-export function evaluateRide(me: TripSpec, ride: Ride, ctx: MatchContext): MatchOutcome {
-  const members = ride.tripIds
-    .map((id) => ctx.trips.find((t) => t.id === id))
+export function rideMembers(ride: Ride, trips: Trip[]): Trip[] {
+  return ride.tripIds
+    .map((id) => trips.find((t) => t.id === id))
     .filter((t): t is Trip => t !== undefined && t.status !== 'cancelled')
+}
+
+/** Me against an existing ride. Its meeting time and vehicle are fixed; I must fit both. */
+export function evaluateRide(me: TripSpec, ride: Ride, ctx: MatchContext): MatchOutcome {
+  const members = rideMembers(ride, ctx.trips)
   if (members.length === 0) return reject('notOpen')
   if (members.some((t) => t.userId === me.userId || t.id === me.id)) return reject('self')
 
@@ -153,13 +142,12 @@ export function evaluateRide(me: TripSpec, ride: Ride, ctx: MatchContext): Match
 
   if (!contains(widenedSpan(me), meeting)) return reject('time')
 
-  const places = placesFor([...members, me], ctx)
-  if (!places) return reject('unknownPlace')
-  const route = routeCompatible(places.pickups, places.drops)
-  if (!route.compatible) return reject(route.reason === 'pickup' ? 'pickup' : 'route')
+  if (!knownPlaces([...members, me], ctx)) return reject('unknownPlace')
+  const route = routeCompatible([...members, me])
+  if (!route.compatible) return reject(route.reason)
 
   const total = ride.totalPeople + me.groupSize
-  const plan = planVehicle(total, [...members.map((t) => t.vehiclePrefs), me.vehiclePrefs], ride.vehicle)
+  const plan = planJoin(ride.vehicle, total, me.vehiclePrefs)
   if (!plan) return reject('vehicle')
 
   const myAdj = adjustmentAt(me, meeting)
@@ -172,23 +160,23 @@ export function evaluateRide(me: TripSpec, ride: Ride, ctx: MatchContext): Match
       myAdjustmentMin: myAdj,
       theirAdjustmentMin: 0,
       adjustmentDirection: { me: directionAt(me, meeting), them: 'none' },
-      detourKm: route.detourKm,
       sameDestination: route.sameDestination,
+      dropOrder: route.dropOrder,
       vehicleNeeded: plan.vehicle,
-      vehicleChanged: plan.changed,
       seatsLeftAfter: plan.seatsLeft,
       totalPeopleAfter: total,
     },
   }
 }
 
-/** Ranking: perfect first → lower total adjustment → lower detour → earlier time. */
+/** Ranking: perfect first → lower total adjustment → same destination → fewer stops → earlier time. */
 export function compareMatches(a: Match, b: Match): number {
   if (a.kind !== b.kind) return a.kind === 'perfect' ? -1 : 1
   const adj = a.myAdjustmentMin + a.theirAdjustmentMin - (b.myAdjustmentMin + b.theirAdjustmentMin)
   if (adj !== 0) return adj
-  const detour = a.detourKm - b.detourKm
-  if (Math.abs(detour) > 1e-9) return detour
+  if (a.sameDestination !== b.sameDestination) return a.sameDestination ? -1 : 1
+  const stops = a.dropOrder.length - b.dropOrder.length
+  if (stops !== 0) return stops
   const time = Date.parse(a.meetingTime) - Date.parse(b.meetingTime)
   if (time !== 0) return time
   return targetId(a).localeCompare(targetId(b))
@@ -202,7 +190,7 @@ const targetId = (m: Match) => (m.target.type === 'trip' ? m.target.trip.id : m.
  * but merging two rides is out of scope.
  */
 export function findMatches(me: TripSpec, ctx: MatchContext): Match[] {
-  if (rideOf(me.id, ctx.rides)) return []
+  if (rideOfTrip(me.id, ctx.rides)) return []
   const matches: Match[] = []
   for (const trip of ctx.trips) {
     const r = evaluateTrip(me, trip, ctx)

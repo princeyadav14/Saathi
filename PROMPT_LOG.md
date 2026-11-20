@@ -57,3 +57,22 @@ Every prompt given to Claude Code while building Saathi, with a one-line outcome
 > Then commit and log this prompt in PROMPT_LOG.md.
 
 **Outcome:** Built the matching engine as pure functions (types, places/vehicles/rules config, time, geo, capacity, matching, validation, format), with 117 plain-English persona tests (128 in total with the token tests), all passing. Mutation-checked: breaking the thresholds or the touching-spans rule makes tests fail. Committed.
+
+---
+
+## 4. Faster: fixed routes + data layer, no map
+
+> I'm short on time and usage, so let's go faster: fewer phases, shorter summaries, only what's needed for a working demo.
+>
+> 1) Replace the straight-line "on the way" rule with fixed routes in src/config/routes.ts (ordered place IDs):
+> - city: iitk-gate → kalyanpur → rawatpur → swaroop-nagar → moti-jheel → z-square → kanpur-central → anwarganj
+> - No other routes yet (airport, Lucknow, Rave Moti = same-destination only). I'll add more later.
+> Rules: same "from" place required; same destination = match; different destinations match only if both are on the same route after the pickup (earlier stop dropped first; return trips read the route in reverse). Remove the 25%/8 km detour rule and detourKm; show copy like "Drops you at Z Square first, then goes on to Central". Update CLAUDE.md §6 and the tests (on-route match, Central vs Lucknow Airport rejected, return trip, different pickup rejected).
+>
+> 2) Data layer, kept simple: repository interface + localStorage, seed data (about 30 trips, 12 personas with fake +91 90000 numbers, mixed group sizes, 2 rides already partly filled, dates relative to today, several on-route matches), and rides.ts with only: send request, accept (forms or joins a ride), decline, cancel. Vehicle is fixed when the ride forms; if the host cancels, the ride ends. No vehicle upgrades, no host handover.
+>
+> Skip the map entirely; it's future scope now. Update CLAUDE.md to say so.
+>
+> Short summary when done: what changed, test count, anything I must decide. Commit and log this prompt.
+
+**Outcome:** Fixed routes replace distance maths (geo.ts removed, place IDs now kebab-case). Data layer added: async repository + localStorage (reseeds after 3 days), seed (12 personas, 33 trips, 2 rides, 3 pending requests), rides.ts (send/accept/decline/cancel). Map removed from scope and deps. 156 tests pass; build passes. Committed.

@@ -31,8 +31,8 @@ export function trip(userId: string, overrides: Partial<Trip> = {}): Trip {
   return {
     id: overrides.id ?? `${userId}-${seq}`,
     userId,
-    fromPlaceId: 'iitk',
-    toPlaceId: 'kanpurCentral',
+    fromPlaceId: 'iitk-gate',
+    toPlaceId: 'kanpur-central',
     windowStart: at('17:00'),
     windowEnd: at('18:00'),
     flexEarlierMin: 0,

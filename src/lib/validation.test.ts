@@ -13,7 +13,7 @@ describe('Post a trip form validation', () => {
     expect(validateTrip(trip('aman'), USERS.aman)).toEqual({})
   })
   it('Pickup and destination cannot be the same place', () => {
-    expect(validateTrip(trip('aman', { toPlaceId: 'iitk' }), USERS.aman).places).toBeDefined()
+    expect(validateTrip(trip('aman', { toPlaceId: 'iitk-gate' }), USERS.aman).places).toBeDefined()
   })
   it('The span must end after it starts', () => {
     expect(validateTrip(trip('aman', { windowStart: at('18:00'), windowEnd: at('17:00') }), USERS.aman).window).toBeDefined()

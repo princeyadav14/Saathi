@@ -1,40 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { commonVehicles, groupFitError, planVehicle } from './capacity'
+import { commonVehicles, groupFitError, planJoin, planVehicle } from './capacity'
 
 describe('Rule: combined people must fit a vehicle every group accepts (smallest one is chosen)', () => {
   it('Two solo travellers who accept anything fit in an auto, with 1 seat left', () => {
-    expect(planVehicle(2, [['auto', 'cab'], ['auto', 'cab', 'bigCab']])).toEqual({ vehicle: 'auto', seatsLeft: 1, changed: false })
+    expect(planVehicle(2, [['auto', 'cab'], ['auto', 'cab', 'bigCab']])).toEqual({ vehicle: 'auto', seatsLeft: 1 })
   })
   it('Edge case: a group of 2 and a group of 2 fill a cab exactly, 0 seats left', () => {
-    expect(planVehicle(4, [['cab'], ['cab']])).toEqual({ vehicle: 'cab', seatsLeft: 0, changed: false })
+    expect(planVehicle(4, [['cab'], ['cab']])).toEqual({ vehicle: 'cab', seatsLeft: 0 })
   })
   it('A group of 2 and a group of 3 who only accept cabs cannot share (5 > 4)', () => {
     expect(planVehicle(5, [['cab'], ['cab']])).toBeNull()
   })
   it('The same 2 + 3 fit in a big cab if both accept one, with 1 seat left', () => {
-    expect(planVehicle(5, [['cab', 'bigCab'], ['cab', 'bigCab']])).toEqual({ vehicle: 'bigCab', seatsLeft: 1, changed: false })
+    expect(planVehicle(5, [['cab', 'bigCab'], ['cab', 'bigCab']])).toEqual({ vehicle: 'bigCab', seatsLeft: 1 })
   })
   it('An auto-only group and a cab-only group never share, whatever the numbers', () => {
     expect(commonVehicles([['auto'], ['cab']])).toEqual([])
     expect(planVehicle(2, [['auto'], ['cab']])).toBeNull()
   })
   it('Eight people fit only in a big auto', () => {
-    expect(planVehicle(8, [['auto', 'cab', 'bigCab', 'bigAuto']])).toEqual({ vehicle: 'bigAuto', seatsLeft: 0, changed: false })
+    expect(planVehicle(8, [['auto', 'cab', 'bigCab', 'bigAuto']])).toEqual({ vehicle: 'bigAuto', seatsLeft: 0 })
   })
 })
 
-describe('Rule: an existing ride keeps filling until its vehicle is full', () => {
-  it('A cab ride with 3 people takes 1 more and stays a cab, now full', () => {
-    expect(planVehicle(4, [['cab', 'bigCab'], ['cab']], 'cab')).toEqual({ vehicle: 'cab', seatsLeft: 0, changed: false })
+describe('Rule: a ride keeps its vehicle and fills up until it is full', () => {
+  it('A cab with 3 people takes 1 more and becomes full', () => {
+    expect(planJoin('cab', 4, ['cab'])).toEqual({ vehicle: 'cab', seatsLeft: 0 })
   })
-  it('A cab ride with 3 people can take a group of 2 by switching to a big cab, if everyone accepts one', () => {
-    expect(planVehicle(5, [['cab', 'bigCab'], ['cab', 'bigCab']], 'cab')).toEqual({ vehicle: 'bigCab', seatsLeft: 1, changed: true })
+  it('A cab with 3 people cannot take a group of 2: there are no upgrades', () => {
+    expect(planJoin('cab', 5, ['cab', 'bigCab'])).toBeNull()
   })
-  it('It cannot switch if anyone in the ride only accepts a cab', () => {
-    expect(planVehicle(5, [['cab', 'bigCab'], ['cab']], 'cab')).toBeNull()
-  })
-  it('A ride stays in its vehicle even when a smaller one would now do', () => {
-    expect(planVehicle(3, [['auto', 'bigCab'], ['auto', 'bigCab']], 'bigCab')).toEqual({ vehicle: 'bigCab', seatsLeft: 3, changed: false })
+  it('Someone who only rides autos cannot join a cab ride', () => {
+    expect(planJoin('cab', 2, ['auto'])).toBeNull()
   })
 })
 

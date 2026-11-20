@@ -1,5 +1,5 @@
 import { format, isSameDay } from 'date-fns'
-import type { VehicleType } from '../data/types'
+import type { Place, VehicleType } from '../data/types'
 import { VEHICLES } from '../config/vehicles'
 import type { Direction, TimeFields } from './time'
 import { widenedSpan } from './time'
@@ -50,9 +50,8 @@ export function vehicleName(v: VehicleType): string {
 }
 
 /** "Fits in a cab" for regular vehicles, "Needs a big auto" for the bigger ones. */
-export function vehicleText(v: VehicleType, changed = false): string {
+export function vehicleText(v: VehicleType): string {
   const { article, label } = VEHICLES[v]
-  if (changed) return `Ride would switch to ${article} ${label}`
   return v === 'auto' || v === 'cab' ? `Fits in ${article} ${label}` : `Needs ${article} ${label}`
 }
 
@@ -64,9 +63,20 @@ export function peopleText(n: number): string {
   return n === 1 ? '1 person' : `${n} people`
 }
 
-export function detourText(km: number, sameDestination: boolean): string {
-  if (sameDestination) return 'Same destination'
-  return `On the way, +${km.toFixed(1)} km`
+/**
+ * "Same destination", "Drops you at Z Square first, then goes on to Central",
+ * "Drops at Z Square first, then goes on to Central" (when your stop is the later one),
+ * or "Drops at Rawatpur, then Moti Jheel, then Anwarganj" for 3+ stops.
+ */
+export function routeText(dropOrder: string[], myToPlaceId: string, places: Record<string, Place>): string {
+  if (dropOrder.length <= 1) return 'Same destination'
+  const name = (id: string) => places[id]?.shortName ?? id
+  if (dropOrder.length === 2) {
+    const [first, second] = dropOrder as [string, string]
+    const who = first === myToPlaceId ? 'Drops you at' : 'Drops at'
+    return `${who} ${name(first)} first, then goes on to ${name(second)}`
+  }
+  return `Drops at ${dropOrder.map(name).join(', then ')}`
 }
 
 export const formatTime = (iso: string) => format(new Date(iso), 'h:mm a')
